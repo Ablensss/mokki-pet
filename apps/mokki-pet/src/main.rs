@@ -22,7 +22,7 @@ mod device {
     const SLEEP: u16 = 0x5DFF;
     const LOVE: u16 = 0xF56E;
     const FRAME_BYTES: usize = 1152;
-    const FRAME_COUNT: usize = 96;
+    const FRAME_COUNT: usize = 20;
 
     #[derive(Clone, Copy)]
     struct Needs { food: u8, joy: u8, sleep: u8, love: u8 }
@@ -191,17 +191,19 @@ mod device {
 
     fn animate(api: &'static Api, needs: Needs, action: u8) -> bool {
         let phase = day_phase(api);
-        // Every interaction plays its own 16-frame sequence from the 96-frame atlas.
+        // Keep the installed 20-frame asset compatible while mapping each action
+        // to its own section. The 96-frame replacement atlas is not yet committed.
         let start = match action {
-            0 => (((api.now() / 97) % 4) as usize) * 16,
-            1 => 80, // Karamel: food / chewing
-            2 => 64, // Ledenets: play / ball
-            3 => 48, // Pastila: sleepy / recovery
-            4 => 32, // Zefir: petting / hearts
+            0 => 0,
+            1 => 5,
+            2 => 10,
+            3 => 15,
+            4 => 0,
             _ => 0,
         };
-        for i in 0..16usize {
-            draw(api, start + i, needs, phase, action);
+        let count = if action == 0 { 20 } else { 5 };
+        for i in 0..count {
+            draw(api, (start + i) % FRAME_COUNT, needs, phase, action);
             if let Some(e) = api.event(130) {
                 if e.kind == BUTTON { return true; }
                 if e.kind == PAUSE { return false; }
