@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Pack a 5x4 indexed PNG sprite sheet into 4-bit pixels for the watch app."""
+"""Pack a 5x4 indexed 48px sprite sheet into 4-bit pixels for the watch app."""
 from pathlib import Path
 import sys
 from PIL import Image
@@ -9,8 +9,8 @@ if len(sys.argv) != 4:
 
 sheet_path, rs_path, bin_path = map(Path, sys.argv[1:])
 image = Image.open(sheet_path).convert("P")
-if image.size != (320, 256):
-    raise SystemExit(f"expected 320x256 sprite sheet, got {image.size}")
+if image.size != (240, 192):
+    raise SystemExit(f"expected 240x192 sprite sheet, got {image.size}")
 palette = image.getpalette()
 if palette is None:
     raise SystemExit("sprite sheet must be an indexed PNG")
@@ -23,11 +23,11 @@ for i in range(1, 16):
 pixels = image.load()
 packed = bytearray()
 for frame in range(20):
-    ox = (frame % 5) * 64
-    oy = (frame // 5) * 64
-    for y in range(64):
-        row = [int(pixels[ox + x, oy + y]) for x in range(64)]
-        for x in range(0, 64, 2):
+    ox = (frame % 5) * 48
+    oy = (frame // 5) * 48
+    for y in range(48):
+        row = [int(pixels[ox + x, oy + y]) for x in range(48)]
+        for x in range(0, 48, 2):
             a, b = row[x], row[x + 1]
             if not (0 <= a <= 15 and 0 <= b <= 15):
                 raise SystemExit("palette index outside 0..15")
@@ -40,7 +40,7 @@ rs_path.write_text(
     "pub const PALETTE: [u16; 16] = [\n    "
     + ", ".join(f"0x{value:04X}" for value in rgb565)
     + ",\n];\n"
-    "pub const DATA: &[u8; 40960] = include_bytes!(\"sprites.bin\");\n",
+    "pub const DATA: &[u8; 23040] = include_bytes!(\"sprites.bin\");\n",
     encoding="utf-8",
 )
 print(f"packed {len(packed)} bytes across 20 frames")
