@@ -26,6 +26,12 @@ jobs:
       - name: Add Mokki Pet to the app workspace
         run: cp -R mokki-source/apps/mokki-pet toolchain/apps/mokki-pet
 
+      - name: Prepare the pixel sprite animation
+        run: |
+          base64 --decode mokki-source/apps/mokki-pet/assets/mokki-sprites.png.b64 > toolchain/apps/mokki-pet/assets/mokki-sprites.png
+          python -m pip install --quiet Pillow
+          python mokki-source/tools/pack_sprites.py toolchain/apps/mokki-pet/assets/mokki-sprites.png toolchain/apps/mokki-pet/src/sprites.rs toolchain/apps/mokki-pet/src/sprites.bin
+
       - name: Install Rust target
         uses: dtolnay/rust-toolchain@stable
         with:
