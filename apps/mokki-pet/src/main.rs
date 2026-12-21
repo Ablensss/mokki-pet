@@ -52,9 +52,9 @@ mod device {
     }
 
     fn draw_mokki(api: &Api, frame: usize) {
-        // Large foreground pet: 6x nearest-neighbour scaling (was 3x).
-        // The 64x48 sprite now renders at 384x288 pixels on the 466x466 display.
-        let scale = 6i16;
+        // Large pet, but leave the corner controls readable and responsive.
+        // UI controls are drawn after the sprite so the pet can never cover them.
+        let scale = 4i16;
         let width = (FRAME_WIDTH as i16) * scale;
         let height = (FRAME_HEIGHT as i16) * scale;
         let x0 = (api.width as i16 - width) / 2;
@@ -169,6 +169,14 @@ mod device {
         let joy_arc=[(356,62),(388,70),(408,94),(410,124),(399,151)];
         let sleep_arc=[(110,404),(78,396),(58,372),(56,342),(67,315)];
         let love_arc=[(356,404),(388,396),(408,372),(410,342),(399,315)];
+        // Small floating meadow island under Mokki, safely between the lower buttons.
+        disc(api,233,318,69,if phase==3 { 0x2145 } else { 0x3D66 });
+        disc(api,233,312,64,if phase==3 { 0x2D67 } else { 0x5E88 });
+        for (x,y) in [(190,280),(211,270),(242,273),(270,286),(178,310),(286,315)] {
+            pixel(api,x,y,if phase==3 { 0x6D8B } else { 0xB7D7 });
+        }
+        draw_mokki(api,frame);
+        // Draw controls last: they stay fully visible and visually above Mokki.
         gauge(api,&food_arc,needs.food,FOOD);
         gauge(api,&joy_arc,needs.joy,JOY);
         gauge(api,&sleep_arc,needs.sleep,SLEEP);
@@ -177,13 +185,6 @@ mod device {
         button(api,356,118,JOY,needs.joy>0,1);
         button(api,110,348,SLEEP,needs.sleep>0,2);
         button(api,356,348,LOVE,needs.love>0,3);
-        // Small floating meadow island under Mokki, safely between the lower buttons.
-        disc(api,233,318,69,if phase==3 { 0x2145 } else { 0x3D66 });
-        disc(api,233,312,64,if phase==3 { 0x2D67 } else { 0x5E88 });
-        for (x,y) in [(190,280),(211,270),(242,273),(270,286),(178,310),(286,315)] {
-            pixel(api,x,y,if phase==3 { 0x6D8B } else { 0xB7D7 });
-        }
-        draw_mokki(api,frame);
         // Need-driven expressions. User actions temporarily take priority.
         if action == 0 {
             if needs.food <= 1 { bubble(api,174,151,"KUSHAT?",FOOD); }
@@ -227,7 +228,7 @@ mod device {
     }
 
     fn hit(x:i16,y:i16,cx:i16,cy:i16)->bool {
-        x>=cx-32 && x<=cx+32 && y>=cy-32 && y<=cy+32
+        x>=cx-36 && x<=cx+36 && y>=cy-36 && y<=cy+36
     }
 
     fn main(api: &'static Api)->i32 {
