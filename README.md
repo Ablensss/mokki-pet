@@ -13,3 +13,5 @@ Download the artifact from the completed **Build Mokki Pet** workflow run.
 - Tap **PET** to cheer Mokki up.
 - Tap **FOOD** to feed Mokki.
 - Press the watch button to exit.
+
+Build trigger check.
