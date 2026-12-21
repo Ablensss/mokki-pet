@@ -2,7 +2,7 @@ name: Build Mokki Pet
 
 on:
   push:
-    branches: [main]
+    branches: [main, chocolate]
   workflow_dispatch:
 
 permissions:
@@ -28,9 +28,8 @@ jobs:
 
       - name: Prepare the pixel sprite animation
         run: |
-          base64 --decode mokki-source/apps/mokki-pet/assets/mokki-sprites.png.b64 > toolchain/apps/mokki-pet/assets/mokki-sprites.png
           python -m pip install --quiet Pillow
-          python mokki-source/tools/pack_sprites.py toolchain/apps/mokki-pet/assets/mokki-sprites.png toolchain/apps/mokki-pet/src/sprites.rs toolchain/apps/mokki-pet/src/sprites.bin
+          python mokki-source/tools/pack_sprites.py mokki-source/apps/mokki-pet/assets/mokki-chocolate-atlas.png toolchain/apps/mokki-pet/src/sprites.rs toolchain/apps/mokki-pet/src/sprites.bin
 
       - name: Install Rust target
         uses: dtolnay/rust-toolchain@stable
