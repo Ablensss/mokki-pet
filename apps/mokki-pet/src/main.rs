@@ -24,7 +24,7 @@ mod device {
     const FRAME_WIDTH: usize = 64;
     const FRAME_HEIGHT: usize = 48;
     const FRAME_BYTES: usize = FRAME_WIDTH * FRAME_HEIGHT / 2;
-    const FRAME_COUNT: usize = 96;
+    const FRAME_COUNT: usize = 48;
 
     #[derive(Clone, Copy)]
     struct Needs { food: u8, joy: u8, sleep: u8, love: u8 }
@@ -202,17 +202,17 @@ mod device {
 
     fn animate(api: &'static Api, needs: Needs, action: u8) -> bool {
         let phase = day_phase(api);
-        // Six 16-frame sequences: idle, butterfly, petting, emotions, reactions, needs.
+        // Six optimized 8-frame sequences: idle, butterfly, petting, emotions, reactions, needs.
         let (start, count) = match action {
-            0 => (0, 16),
-            1 => (80, 16), // food
-            2 => (80, 16), // play
-            3 => (80, 16), // sleep
-            4 => (32, 16), // petting
-            5 => (16, 16), // butterfly
-            6 => (48, 16), // emotions
-            7 => (64, 16), // mixed reactions
-            _ => (0, 16),
+            0 => (0, 8),
+            1 => (40, 8), // food
+            2 => (40, 8), // play
+            3 => (40, 8), // sleep
+            4 => (16, 8), // petting
+            5 => (8, 8),  // butterfly
+            6 => (24, 8), // emotions
+            7 => (32, 8), // mixed reactions
+            _ => (0, 8),
         };
         for i in 0..count {
             draw(api, start + i, needs, phase, action);
