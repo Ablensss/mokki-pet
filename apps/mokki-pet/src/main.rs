@@ -254,8 +254,8 @@ mod device {
             }
             if now.wrapping_sub(next_idle) < 0x8000_0000 {
                 // Short, gentle idle sequence; random-looking interval of 7–11 seconds.
-                let idle_action = match idle_frame % 8 { 2 => 5, 5 => 6, 7 => 7, _ => 0 };
-                let _=animate(api,needs,idle_action);
+                // Keep only Mokki's calm seated idle: looking around.
+                let _=animate(api,needs,0);
                 idle_frame=(idle_frame+1)%8;
                 next_idle=api.now().wrapping_add(7000 + ((api.now()/37)%4000));
                 draw(api,idle_frame,needs,day_phase(api),0);
