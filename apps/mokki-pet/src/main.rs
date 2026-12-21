@@ -40,7 +40,7 @@ mod device {
                 if color == 0 { col += 1; continue; }
                 let start = col;
                 col += 1;
-                while col < 48 && sprite_pixel(frame, row * 64 + col) == color { col += 1; }
+                while col < 48 && sprite_pixel(frame, row * 48 + col) == color { col += 1; }
                 api.rect(x + start as i16 * scale, y + row as i16 * scale,
                     ((col - start) as i16 * scale) as u16, scale as u16, PALETTE[color as usize]);
             }
