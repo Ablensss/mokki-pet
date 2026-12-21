@@ -239,7 +239,7 @@ mod device {
             // Non-blocking seated idle animation. Keep polling touch events separately.
             if now.wrapping_sub(next_frame) < 0x8000_0000 {
                 idle_frame=(idle_frame+1)%8;
-                next_frame=now.wrapping_add(220);
+                next_frame=now.wrapping_add(240);
                 draw(api,idle_frame,needs,day_phase(api),0);
             }
             match api.event(100) {
