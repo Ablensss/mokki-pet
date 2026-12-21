@@ -52,7 +52,9 @@ mod device {
     }
 
     fn draw_mokki(api: &Api, frame: usize) {
-        let scale = 3i16;
+        // Large foreground pet: 6x nearest-neighbour scaling (was 3x).
+        // The 64x48 sprite now renders at 384x288 pixels on the 466x466 display.
+        let scale = 6i16;
         let width = (FRAME_WIDTH as i16) * scale;
         let height = (FRAME_HEIGHT as i16) * scale;
         let x0 = (api.width as i16 - width) / 2;
