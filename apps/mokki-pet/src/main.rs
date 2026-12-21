@@ -170,6 +170,12 @@ mod device {
         button(api,356,118,JOY,needs.joy>0,1);
         button(api,110,348,SLEEP,needs.sleep>0,2);
         button(api,356,348,LOVE,needs.love>0,3);
+        // Small floating meadow island under Mokki, safely between the lower buttons.
+        disc(api,233,318,69,if phase==3 { 0x2145 } else { 0x3D66 });
+        disc(api,233,312,64,if phase==3 { 0x2D67 } else { 0x5E88 });
+        for (x,y) in [(190,280),(211,270),(242,273),(270,286),(178,310),(286,315)] {
+            pixel(api,x,y,if phase==3 { 0x6D8B } else { 0xB7D7 });
+        }
         draw_mokki(api,frame);
         // Need-driven expressions. User actions temporarily take priority.
         if action == 0 {
@@ -201,9 +207,10 @@ mod device {
             4 => 0,
             _ => 0,
         };
-        let count = if action == 0 { 20 } else { 5 };
+        let count = if action == 0 { 20 } else if action == 2 { 24 } else { 16 };
         for i in 0..count {
-            draw(api, (start + i) % FRAME_COUNT, needs, phase, action);
+            let frame = if action == 0 { start + i } else { start + (i % 5) };
+            draw(api, frame % FRAME_COUNT, needs, phase, action);
             if let Some(e) = api.event(130) {
                 if e.kind == BUTTON { return true; }
                 if e.kind == PAUSE { return false; }
