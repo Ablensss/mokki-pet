@@ -23,8 +23,8 @@ mod device {
     const GREEN: u16 = 0x7F2C;
     const BLUE: u16 = 0x7DFF;
     const PANEL: u16 = 0x2125;
-    const SPRITE_W: i16 = 64;
-    const FRAME_BYTES: usize = 2048;
+    const SPRITE_W: i16 = 48;
+    const FRAME_BYTES: usize = 1152;
     const ANIMATION: [u8; 20] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19];
 
     fn sprite_pixel(frame: usize, pixel: usize) -> u8 {
@@ -33,14 +33,14 @@ mod device {
     }
 
     fn draw_mokki(api: &Api, frame: usize, x: i16, y: i16, scale: i16) {
-        for row in 0..64usize {
+        for row in 0..48usize {
             let mut col = 0usize;
-            while col < 64 {
-                let color = sprite_pixel(frame, row * 64 + col);
+            while col < 48 {
+                let color = sprite_pixel(frame, row * 48 + col);
                 if color == 0 { col += 1; continue; }
                 let start = col;
                 col += 1;
-                while col < 64 && sprite_pixel(frame, row * 64 + col) == color { col += 1; }
+                while col < 48 && sprite_pixel(frame, row * 64 + col) == color { col += 1; }
                 api.rect(x + start as i16 * scale, y + row as i16 * scale,
                     ((col - start) as i16 * scale) as u16, scale as u16, PALETTE[color as usize]);
             }
@@ -62,7 +62,7 @@ mod device {
         let scale = if w < 390 { 2 } else { 3 };
         let sprite_size = SPRITE_W * scale;
         let sprite_x = center - sprite_size / 2;
-        let sprite_y = h / 2 - 150;
+        let sprite_y = h / 2 - 126;
         draw_mokki(api, frame, sprite_x, sprite_y, scale);
         centered_text(api, sprite_y + sprite_size + 10, if happy { "MOOD: HAPPY!" } else { "MOOD: CALM" }, if happy { GREEN } else { WHITE });
         centered_text(api, sprite_y + sprite_size + 31, if hungry { "TUMMY: HUNGRY" } else { "TUMMY: FULL" }, if hungry { PINK } else { MUTED });
