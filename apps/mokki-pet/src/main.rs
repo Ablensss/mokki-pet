@@ -21,8 +21,10 @@ mod device {
     const JOY: u16 = 0xFFE0;
     const SLEEP: u16 = 0x5DFF;
     const LOVE: u16 = 0xF56E;
-    const FRAME_BYTES: usize = 1152;
-    const FRAME_COUNT: usize = 20;
+    const FRAME_WIDTH: usize = 64;
+    const FRAME_HEIGHT: usize = 48;
+    const FRAME_BYTES: usize = FRAME_WIDTH * FRAME_HEIGHT / 2;
+    const FRAME_COUNT: usize = 96;
 
     #[derive(Clone, Copy)]
     struct Needs { food: u8, joy: u8, sleep: u8, love: u8 }
@@ -51,18 +53,21 @@ mod device {
 
     fn draw_mokki(api: &Api, frame: usize) {
         let scale = 3i16;
-        let x0 = (api.width as i16 - 144) / 2;
-        let y0 = (api.height as i16 - 144) / 2 - 1;
-        for y in 0..48usize {
+        let width = (FRAME_WIDTH as i16) * scale;
+        let height = (FRAME_HEIGHT as i16) * scale;
+        let x0 = (api.width as i16 - width) / 2;
+        let y0 = (api.height as i16 - height) / 2 - 1;
+        let frame = frame % FRAME_COUNT;
+        for y in 0..FRAME_HEIGHT {
             let mut x = 0usize;
-            while x < 48 {
-                let c = sprite_pixel(frame % FRAME_COUNT, y * 48 + x);
+            while x < FRAME_WIDTH {
+                let c = sprite_pixel(frame, y * FRAME_WIDTH + x);
                 if c == 0 { x += 1; continue; }
-                let start = x;
+                let run = x;
                 x += 1;
-                while x < 48 && sprite_pixel(frame % 20, y * 48 + x) == c { x += 1; }
-                bar(api, x0 + start as i16 * scale, y0 + y as i16 * scale,
-                    (x-start) as i16 * scale, scale, PALETTE[c as usize]);
+                while x < FRAME_WIDTH && sprite_pixel(frame, y * FRAME_WIDTH + x) == c { x += 1; }
+                bar(api, x0 + run as i16 * scale, y0 + y as i16 * scale,
+                    (x-run) as i16 * scale, scale, PALETTE[c as usize]);
             }
         }
     }
@@ -188,7 +193,7 @@ mod device {
         else if action == 2 { bubble(api,174,151,"IGRA!",JOY); }
         else if action == 3 { bubble(api,174,151,"Zzz...",SLEEP); }
         else if action == 4 { pixel(api,278,218,LOVE); pixel(api,279,223,LOVE); }
-        if action != 0 {
+        if action != 0 && action < 5 {
             pixel(api,218,148,JOY); pixel(api,248,157,JOY);
             pixel(api,206,305,LOVE); pixel(api,260,300,LOVE);
         }
@@ -197,20 +202,20 @@ mod device {
 
     fn animate(api: &'static Api, needs: Needs, action: u8) -> bool {
         let phase = day_phase(api);
-        // Keep the installed 20-frame asset compatible while mapping each action
-        // to its own section. The 96-frame replacement atlas is not yet committed.
-        let start = match action {
-            0 => 0,
-            1 => 5,
-            2 => 10,
-            3 => 15,
-            4 => 0,
-            _ => 0,
+        // Six 16-frame sequences: idle, butterfly, petting, emotions, reactions, needs.
+        let (start, count) = match action {
+            0 => (0, 16),
+            1 => (80, 16), // food
+            2 => (80, 16), // play
+            3 => (80, 16), // sleep
+            4 => (32, 16), // petting
+            5 => (16, 16), // butterfly
+            6 => (48, 16), // emotions
+            7 => (64, 16), // mixed reactions
+            _ => (0, 16),
         };
-        let count = if action == 0 { 20 } else if action == 2 { 24 } else { 16 };
         for i in 0..count {
-            let frame = if action == 0 { start + i } else { start + (i % 5) };
-            draw(api, frame % FRAME_COUNT, needs, phase, action);
+            draw(api, start + i, needs, phase, action);
             if let Some(e) = api.event(130) {
                 if e.kind == BUTTON { return true; }
                 if e.kind == PAUSE { return false; }
@@ -246,8 +251,9 @@ mod device {
             }
             if now.wrapping_sub(next_idle) < 0x8000_0000 {
                 // Short, gentle idle sequence; random-looking interval of 7–11 seconds.
-                let _=animate(api,needs,0);
-                idle_frame=(idle_frame+1)%20;
+                let idle_action = match idle_frame % 8 { 2 => 5, 5 => 6, 7 => 7, _ => 0 };
+                let _=animate(api,needs,idle_action);
+                idle_frame=(idle_frame+1)%8;
                 next_idle=api.now().wrapping_add(7000 + ((api.now()/37)%4000));
                 draw(api,idle_frame,needs,day_phase(api),0);
             }
