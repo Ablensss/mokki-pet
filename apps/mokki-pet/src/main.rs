@@ -203,30 +203,6 @@ mod device {
         api.show();
     }
 
-    fn animate(api: &'static Api, needs: Needs, action: u8) -> bool {
-        let phase = day_phase(api);
-        // Six optimized 8-frame sequences: idle, butterfly, petting, emotions, reactions, needs.
-        let (start, count) = match action {
-            0 => (0, 8),
-            1 => (40, 8), // food
-            2 => (40, 8), // play
-            3 => (40, 8), // sleep
-            4 => (16, 8), // petting
-            5 => (8, 8),  // butterfly
-            6 => (24, 8), // emotions
-            7 => (32, 8), // mixed reactions
-            _ => (0, 8),
-        };
-        for i in 0..count {
-            draw(api, start + i, needs, phase, action);
-            if let Some(e) = api.event(130) {
-                if e.kind == BUTTON { return true; }
-                if e.kind == PAUSE { return false; }
-            }
-        }
-        false
-    }
-
     fn hit(x:i16,y:i16,cx:i16,cy:i16)->bool {
         x>=cx-36 && x<=cx+36 && y>=cy-36 && y<=cy+36
     }
@@ -236,7 +212,7 @@ mod device {
         let mut touch:Option<(i16,i16)>=None;
         let mut paused=false;
         let mut last_decay=api.now();
-        let mut next_idle=api.now().wrapping_add(7000);
+        let mut next_frame=api.now().wrapping_add(220);
         let mut idle_frame=0usize;
         api.touch_moves(true);
         draw(api,0,needs,day_phase(api),0);
@@ -252,12 +228,10 @@ mod device {
                 }
                 draw(api,idle_frame,needs,day_phase(api),0);
             }
-            if now.wrapping_sub(next_idle) < 0x8000_0000 {
-                // Short, gentle idle sequence; random-looking interval of 7–11 seconds.
-                // Keep only Mokki's calm seated idle: looking around.
-                let _=animate(api,needs,0);
+            // Non-blocking seated idle animation. Keep polling touch events separately.
+            if now.wrapping_sub(next_frame) < 0x8000_0000 {
                 idle_frame=(idle_frame+1)%8;
-                next_idle=api.now().wrapping_add(7000 + ((api.now()/37)%4000));
+                next_frame=now.wrapping_add(220);
                 draw(api,idle_frame,needs,day_phase(api),0);
             }
             match api.event(100) {
@@ -274,8 +248,7 @@ mod device {
                             let dx=(e.x-sx).abs();
                             let dy=e.y-sy;
                             if dy>30 && dy>dx*2 {
-                                needs.love=5;
-                                if animate(api,needs,4){return 0;}
+                                needs.love=core::cmp::min(5,needs.love.saturating_add(1));
                             } else {
                                 let selected=if hit(e.x,e.y,110,118){Some(0)}
                                     else if hit(e.x,e.y,356,118){Some(1)}
@@ -284,10 +257,10 @@ mod device {
                                     else {None};
                                 if let Some(k)=selected {
                                     match k {
-                                        0=>{needs.food=core::cmp::min(5,needs.food+1); if animate(api,needs,1){return 0;}},
-                                        1=>{needs.joy=core::cmp::min(5,needs.joy+1); if animate(api,needs,2){return 0;}},
-                                        2=>{needs.sleep=core::cmp::min(5,needs.sleep+1); if animate(api,needs,3){return 0;}},
-                                        _=>{needs.love=core::cmp::min(5,needs.love+1); if animate(api,needs,4){return 0;}},
+                                        0=>needs.food=core::cmp::min(5,needs.food.saturating_add(1)),
+                                        1=>needs.joy=core::cmp::min(5,needs.joy.saturating_add(1)),
+                                        2=>needs.sleep=core::cmp::min(5,needs.sleep.saturating_add(1)),
+                                        _=>needs.love=core::cmp::min(5,needs.love.saturating_add(1)),
                                     }
                                 }
                             }
