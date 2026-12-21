@@ -1,168 +1,139 @@
 #![cfg_attr(any(target_os = "none", wp2_sim), no_main, cfg_attr(target_os = "none", no_std))]
 
+#[cfg(any(target_os = "none", wp2_sim))]
+mod sprites;
+
 #[cfg(not(any(target_os = "none", wp2_sim)))]
 fn main() {}
 
 #[cfg(any(target_os = "none", wp2_sim))]
 mod device {
+    use crate::sprites::{DATA, PALETTE};
     use cmf_wp2_app::{Api, BUTTON, PAUSE, RESUME, TOUCH_DOWN, TOUCH_MOVE, TOUCH_UP};
 
     cmf_wp2_app::entry!(main);
     cmf_wp2_app::app_icon!();
-    // This build is specifically for the round CMF Watch 3 Pro display.
     cmf_wp2_app::app_features!(0, cmf_wp2_app::MODEL_WP3);
 
     const BG: u16 = 0x0841;
     const WHITE: u16 = 0xFFFF;
-    const FUR: u16 = 0xFFDF;
-    const SHADE: u16 = 0xBDF7;
+    const MUTED: u16 = 0xBDF7;
     const PINK: u16 = 0xF9B8;
-    const DARK: u16 = 0x2104;
     const GOLD: u16 = 0xFEA0;
     const GREEN: u16 = 0x7F2C;
     const BLUE: u16 = 0x7DFF;
     const PANEL: u16 = 0x2125;
+    const SPRITE_W: i16 = 64;
+    const FRAME_BYTES: usize = 2048;
+    const ANIMATION: [u8; 20] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19];
 
-    // A compact pixel sprite: horns, floppy ears, fluffy cheeks and little feet.
-    // H = horn, E = ear, P = pink ear/cheek, W = wool, S = wool shadow, D = eye.
-    const MOKKI: [&str; 24] = [
-        "........H....H........",
-        "........HH..HH........",
-        ".........H..H.........",
-        "EEE..............EEE",
-        "EEEE............EEEE",
-        ".EEEE..........EEEE.",
-        "...EEEE......EEEE...",
-        ".....WWWWWWWWWW......",
-        "...WWWWWWWWWWWWWW....",
-        "..WWWWWWWWWWWWWWWW...",
-        ".WWWWWWWWWWWWWWWWWW..",
-        "WWWWSSWWWWWWWWSSWWWWWW",
-        "WWWWSSWWWWWWWWSSWWWWWW",
-        "WWWWWWWWWWWWWWWWWWWWWW",
-        "..PPWWWWWWWWWWWWPP..",
-        "...WWWWWWWWWWWWWW...",
-        "....WWWWDDWWWWWW....",
-        ".....WWWWWWWWWW.....",
-        "......WWWWWWWW......",
-        ".......WWWWWW.......",
-        "......WW....WW......",
-        ".....WWW....WWW.....",
-        "....WWW......WWW....",
-        "....WW........WW....",
-    ];
+    fn sprite_pixel(frame: usize, pixel: usize) -> u8 {
+        let packed = DATA[frame * FRAME_BYTES + pixel / 2];
+        if pixel & 1 == 0 { packed >> 4 } else { packed & 0x0F }
+    }
+
+    fn draw_mokki(api: &Api, frame: usize, x: i16, y: i16, scale: i16) {
+        for row in 0..64usize {
+            let mut col = 0usize;
+            while col < 64 {
+                let color = sprite_pixel(frame, row * 64 + col);
+                if color == 0 { col += 1; continue; }
+                let start = col;
+                col += 1;
+                while col < 64 && sprite_pixel(frame, row * 64 + col) == color { col += 1; }
+                api.rect(x + start as i16 * scale, y + row as i16 * scale,
+                    ((col - start) as i16 * scale) as u16, scale as u16, PALETTE[color as usize]);
+            }
+        }
+    }
 
     fn centered_text(api: &Api, y: i16, value: &str, color: u16) {
         let width = value.len() as i16 * 8;
         api.text((api.width as i16 - width) / 2, y, value, color);
     }
 
-    fn draw_mokki(api: &Api, happy: bool) {
-        let scale: i16 = 7;
-        let left = api.width as i16 / 2 - 12 * scale;
-        let top: i16 = 108;
-        for (row, line) in MOKKI.iter().enumerate() {
-            let row_left = api.width as i16 / 2 - (line.len() as i16 * scale) / 2;
-            for (col, ch) in line.bytes().enumerate() {
-                let color = match ch {
-                    b'H' => GOLD,
-                    b'E' => SHADE,
-                    b'P' => PINK,
-                    b'W' => FUR,
-                    b'S' => SHADE,
-                    b'D' => DARK,
-                    _ => continue,
-                };
-                api.rect(
-                    row_left + col as i16 * scale,
-                    top + row as i16 * scale,
-                    scale as u16,
-                    scale as u16,
-                    color,
-                );
-            }
-        }
-        // Eyes and nose are deliberately redrawn for a clear face at watch size.
-        if happy {
-            api.rect(left + 5 * scale, top + 12 * scale, 2 * scale as u16, scale as u16, DARK);
-            api.rect(left + 17 * scale, top + 12 * scale, 2 * scale as u16, scale as u16, DARK);
-        } else {
-            api.rect(left + 6 * scale, top + 12 * scale, scale as u16, 2 * scale as u16, DARK);
-            api.rect(left + 18 * scale, top + 12 * scale, scale as u16, 2 * scale as u16, DARK);
-        }
-        api.rect(left + 11 * scale, top + 15 * scale, 2 * scale as u16, scale as u16, PINK);
-        if happy {
-            api.rect(left + 3 * scale, top + 15 * scale, 3 * scale as u16, scale as u16, PINK);
-            api.rect(left + 18 * scale, top + 15 * scale, 3 * scale as u16, scale as u16, PINK);
-        }
-    }
-
-    fn draw(api: &Api, happy: bool, fed: bool) {
-        let w = api.width;
-        let h = api.height;
-        api.rect(0, 0, w, h, BG);
-
-        centered_text(api, 42, "MOKKI PET", GOLD);
-        centered_text(api, 64, "your little buddy", WHITE);
-        draw_mokki(api, happy);
-
-        centered_text(api, 294, if happy { "HAPPY! <3" } else { "MOKKI IS HERE" }, if happy { GREEN } else { WHITE });
-        centered_text(api, 319, if fed { "YUMMY! THANK YOU" } else { "SWIPE DOWN TO PET" }, if fed { PINK } else { SHADE });
-
-        // One large, centered food button fits inside the circular safe area.
-        let cx = w as i16 / 2;
-        let by = h as i16 - 76;
-        api.rect(cx - 65, by, 130, 42, BLUE);
-        centered_text(api, by + 14, "GIVE FOOD", DARK);
-        centered_text(api, h as i16 - 20, "TOUCH  |  BUTTON TO EXIT", SHADE);
+    fn draw(api: &Api, frame: usize, happy: bool, hungry: bool) {
+        let w = api.width as i16;
+        let h = api.height as i16;
+        api.rect(0, 0, api.width, api.height, BG);
+        let center = w / 2;
+        centered_text(api, 36, "MOKKI PET", GOLD);
+        centered_text(api, 58, "your little buddy", WHITE);
+        let scale = if w < 390 { 2 } else { 3 };
+        let sprite_size = SPRITE_W * scale;
+        let sprite_x = center - sprite_size / 2;
+        let sprite_y = h / 2 - 150;
+        draw_mokki(api, frame, sprite_x, sprite_y, scale);
+        centered_text(api, sprite_y + sprite_size + 10, if happy { "MOOD: HAPPY!" } else { "MOOD: CALM" }, if happy { GREEN } else { WHITE });
+        centered_text(api, sprite_y + sprite_size + 31, if hungry { "TUMMY: HUNGRY" } else { "TUMMY: FULL" }, if hungry { PINK } else { MUTED });
+        let button_y = h - 138;
+        let button_w = 136i16;
+        let pet_x = center - 150;
+        let food_x = center + 14;
+        api.rect(pet_x, button_y, button_w as u16, 48, PANEL);
+        api.rect(food_x, button_y, button_w as u16, 48, GOLD);
+        api.text(pet_x + 45, button_y + 17, "PET", WHITE);
+        api.text(food_x + 43, button_y + 17, "FOOD", BG);
+        centered_text(api, h - 57, "SWIPE DOWN TO PET", MUTED);
         api.show();
     }
 
+    fn pet_animation(api: &'static Api, hungry: bool) -> bool {
+        for frame in ANIMATION {
+            draw(api, frame as usize, frame >= 7, hungry);
+            if let Some(event) = api.event(95) {
+                if event.kind == BUTTON { return true; }
+                if event.kind == PAUSE { return false; }
+            }
+        }
+        false
+    }
+
     fn main(api: &'static Api) -> i32 {
-        let mut touch_start: Option<(i32, i32)> = None;
-        let mut happy_until: u32 = 0;
-        let mut fed_until: u32 = 0;
-        draw(api, false, false);
-
+        let mut happy = false;
+        let mut hungry = true;
+        let mut touch_start: Option<(i16, i16)> = None;
+        let mut paused = false;
+        api.touch_moves(true);
+        draw(api, 0, happy, hungry);
         loop {
-            let Some(event) = api.event(100) else {
-                let now = api.now();
-                draw(api, happy_until.wrapping_sub(now) as i32 > 0, fed_until.wrapping_sub(now) as i32 > 0);
-                continue;
-            };
-
+            let Some(event) = api.event(u32::MAX) else { continue };
             match event.kind {
                 BUTTON => return 0,
-                TOUCH_DOWN => {
-                    touch_start = Some((event.x as i32, event.y as i32));
-                }
-                TOUCH_MOVE | TOUCH_UP => {
-                    if let Some((sx, sy)) = touch_start {
-                        let x = event.x as i32;
-                        let y = event.y as i32;
-                        let dx = (x - sx).abs();
-                        let dy = y - sy;
-                        if dy > 55 && dy > dx / 2 && sy < 300 {
-                            happy_until = api.now().wrapping_add(2200);
-                            fed_until = 0;
-                            touch_start = None;
-                        } else if event.kind == TOUCH_UP {
-                            let w = api.width as i32;
-                            let h = api.height as i32;
-                            if dx < 28 && (x - w / 2).abs() < 82 && y > h - 100 {
-                                fed_until = api.now().wrapping_add(2600);
-                                happy_until = api.now().wrapping_add(1200);
+                PAUSE => { touch_start = None; paused = true; }
+                RESUME => { touch_start = None; paused = false; draw(api, if happy { 19 } else { 0 }, happy, hungry); }
+                _ if paused => {}
+                TOUCH_DOWN => touch_start = Some((event.x, event.y)),
+                TOUCH_MOVE => {},
+                TOUCH_UP => {
+                    if let Some((sx, sy)) = touch_start.take() {
+                        let dx = (i32::from(event.x) - i32::from(sx)).abs();
+                        let dy = i32::from(event.y) - i32::from(sy);
+                        if dy > 34 && dy > dx * 2 {
+                            if pet_animation(api, hungry) { return 0; }
+                            happy = true;
+                        } else if dx < 18 && dy.abs() < 18 {
+                            let cx = api.width as i16 / 2;
+                            let by = api.height as i16 - 138;
+                            let ex = event.x;
+                            let ey = event.y;
+                            let pet_x = cx - 150;
+                            let food_x = cx + 14;
+                            if ey >= by && ey <= by + 48 {
+                                if ex >= pet_x && ex <= pet_x + 136 {
+                                    if pet_animation(api, hungry) { return 0; }
+                                    happy = true;
+                                } else if ex >= food_x && ex <= food_x + 136 {
+                                    hungry = false;
+                                    happy = true;
+                                }
                             }
-                            touch_start = None;
                         }
                     }
+                    draw(api, if happy { 19 } else { 0 }, happy, hungry);
                 }
-                PAUSE => {}
-                RESUME => {}
                 _ => {}
             }
-            let now = api.now();
-            draw(api, happy_until.wrapping_sub(now) as i32 > 0, fed_until.wrapping_sub(now) as i32 > 0);
         }
     }
 }
