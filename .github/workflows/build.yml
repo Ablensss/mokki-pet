@@ -1,0 +1,57 @@
+name: Build Mokki Pet
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out the CMF app toolchain
+        uses: actions/checkout@v4
+        with:
+          repository: fmctools/apps
+          path: toolchain
+
+      - name: Check out Mokki Pet
+        uses: actions/checkout@v4
+        with:
+          path: mokki-source
+
+      - name: Add Mokki Pet to the app workspace
+        run: cp -R mokki-source/apps/mokki-pet toolchain/apps/mokki-pet
+
+      - name: Install Rust target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: thumbv7em-none-eabi
+          components: llvm-tools
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Install resvg
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/resvg.tar.gz" https://github.com/linebender/resvg/releases/download/v0.49.0/resvg-linux-x86_64.tar.gz
+          echo "216637e75e909e53e3098b0875cd5f7da2fdc8b4359771b4a29b539afff9d3f5  $RUNNER_TEMP/resvg.tar.gz" | sha256sum -c
+          mkdir -p "$RUNNER_TEMP/bin"
+          tar -xzf "$RUNNER_TEMP/resvg.tar.gz" -C "$RUNNER_TEMP/bin"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+
+      - name: Build .wp2app
+        working-directory: toolchain
+        run: make build APP=mokki-pet
+
+      - name: Upload installable app
+        uses: actions/upload-artifact@v4
+        with:
+          name: mokki-pet-wp2app
+          path: toolchain/target/mokki-pet.wp2app
+          if-no-files-found: error
