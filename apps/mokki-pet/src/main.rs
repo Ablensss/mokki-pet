@@ -22,7 +22,7 @@ mod device {
     const SLEEP: u16 = 0x5DFF;
     const LOVE: u16 = 0xF56E;
     const FRAME_BYTES: usize = 1152;
-    const FRAMES: [u8; 20] = [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19];
+    const FRAME_COUNT: usize = 96;
 
     #[derive(Clone, Copy)]
     struct Needs { food: u8, joy: u8, sleep: u8, love: u8 }
@@ -56,7 +56,7 @@ mod device {
         for y in 0..48usize {
             let mut x = 0usize;
             while x < 48 {
-                let c = sprite_pixel(frame % 20, y * 48 + x);
+                let c = sprite_pixel(frame % FRAME_COUNT, y * 48 + x);
                 if c == 0 { x += 1; continue; }
                 let start = x;
                 x += 1;
@@ -191,12 +191,20 @@ mod device {
 
     fn animate(api: &'static Api, needs: Needs, action: u8) -> bool {
         let phase = day_phase(api);
-        let count = if action == 2 { 30 } else { 20 };
-        for i in 0..count {
-            draw(api,FRAMES[i as usize % 20] as usize,needs,phase,action);
-            if let Some(e)=api.event(if action == 2 { 100 } else { 90 }) {
-                if e.kind==BUTTON { return true; }
-                if e.kind==PAUSE { return false; }
+        // Every interaction plays its own 16-frame sequence from the 96-frame atlas.
+        let start = match action {
+            0 => (((api.now() / 97) % 4) as usize) * 16,
+            1 => 80, // Karamel: food / chewing
+            2 => 64, // Ledenets: play / ball
+            3 => 48, // Pastila: sleepy / recovery
+            4 => 32, // Zefir: petting / hearts
+            _ => 0,
+        };
+        for i in 0..16usize {
+            draw(api, start + i, needs, phase, action);
+            if let Some(e) = api.event(130) {
+                if e.kind == BUTTON { return true; }
+                if e.kind == PAUSE { return false; }
             }
         }
         false
@@ -217,9 +225,9 @@ mod device {
         draw(api,0,needs,day_phase(api),0);
         loop {
             let now=api.now();
-            if now.wrapping_sub(last_decay) >= 180_000 {
+            if now.wrapping_sub(last_decay) >= 900_000 {
                 last_decay=now;
-                match (now / 180_000) % 4 {
+                match (now / 900_000) % 4 {
                     0=>needs.food=needs.food.saturating_sub(1),
                     1=>needs.joy=needs.joy.saturating_sub(1),
                     2=>needs.sleep=needs.sleep.saturating_sub(1),
