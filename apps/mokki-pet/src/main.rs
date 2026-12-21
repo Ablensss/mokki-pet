@@ -2,6 +2,8 @@
 
 #[cfg(any(target_os = "none", wp2_sim))]
 mod sprites;
+#[cfg(any(target_os = "none", wp2_sim))]
+mod background_data;
 #[cfg(not(any(target_os = "none", wp2_sim)))]
 fn main() {}
 
@@ -85,37 +87,43 @@ mod device {
         }
     }
 
-    fn background(api: &Api, phase: u8) {
-        let (top, mid, low, grass) = match phase {
-            1 => (0xF2A5, 0xC98B, 0x7B6D, 0x4D86),
-            2 => (0x9B7D, 0xB29B, 0xD2B0, 0x5D87),
-            3 => (0x10A5, 0x212B, 0x3135, 0x1932),
-            _ => (0x6D7F, 0x9E9F, 0xC6D9, 0x4E87),
-        };
-        api.rect(0, 0, 466, 466, top);
-        for y in (70..350).step_by(35) {
-            let c = if y < 175 { mid } else { low };
-            api.rect(0, y, 466, 35, c);
+    fn b64_value(c: u8) -> u8 {
+        match c { b'A'..=b'Z'=>c-b'A', b'a'..=b'z'=>c-b'a'+26,
+            b'0'..=b'9'=>c-b'0'+52, b'+'=>62, b'/'=>63, _=>0 }
+    }
+    fn b64_byte(s: &str, index: usize) -> u8 {
+        let bytes=s.as_bytes();
+        let base=(index/3)*4;
+        let a=b64_value(bytes[base]);
+        let b=b64_value(bytes[base+1]);
+        let c=if bytes[base+2]==b'=' {0} else {b64_value(bytes[base+2])};
+        let d=if bytes[base+3]==b'=' {0} else {b64_value(bytes[base+3])};
+        match index%3 { 0=>(a<<2)|(b>>4), 1=>(b<<4)|(c>>2), _=>(c<<6)|d }
+    }
+    fn background(api: &Api, _phase: u8) {
+        // 58x58, 8-colour RGB565 sunset scene, scaled 8x to 464x464.
+        let data=crate::background_data::BG_RLE_B64;
+        let mut palette=[0u16;8];
+        for i in 0..8 {
+            palette[i]=((b64_byte(data,i*2) as u16)<<8)|b64_byte(data,i*2+1) as u16;
         }
-        api.rect(0, 360, 466, 106, grass);
-        // Two soft meadow layers create depth without expensive full-screen effects.
-        api.rect(0, 374, 466, 14, if phase == 3 { 0x2145 } else { 0x6D8B });
-        api.rect(0, 392, 466, 8, if phase == 3 { 0x1932 } else { 0x7EAC });
-        if phase == 3 {
-            for (x,y) in [(34,42),(88,93),(151,35),(205,78),(282,48),(344,96),(420,39),(390,150),(58,190),(240,132),(318,205)] {
-                pixel(api,x,y,0xFFFF);
+        let mut byte=16usize;
+        let mut pos=0usize;
+        while pos<58*58 {
+            let count=b64_byte(data,byte) as usize;
+            let color=b64_byte(data,byte+1) as usize;
+            byte+=2;
+            let mut left=count;
+            while left>0 {
+                let x=pos%58;
+                let y=pos/58;
+                let n=core::cmp::min(left,58-x);
+                api.rect((x*8) as i16,(y*8) as i16,(n*8) as u16,8,palette[color]);
+                pos+=n;
+                left-=n;
             }
-            disc(api, 374, 68, 23, 0xEFDF);
-            disc(api, 385, 58, 21, top);
-        } else {
-            let sun = if phase == 1 { 0xFDC0 } else { 0xFFE0 };
-            disc(api, if phase == 1 { 233 } else { 380 }, if phase == 1 { 115 } else { 72 }, 24, sun);
-            disc(api, if phase == 1 { 233 } else { 380 }, if phase == 1 { 115 } else { 72 }, 30, if phase == 1 { 0xD9A4 } else { 0xF5C0 });
         }
-        // Tiny flowers on the meadow.
-        for (x,y) in [(35,414),(92,438),(154,405),(309,429),(390,410),(438,444),(250,447)] {
-            pixel(api,x,y,0xFFFF); pixel(api,x+1,y,0xF56E); pixel(api,x,y+1,0xFFE0);
-        }
+        api.rect(464,0,2,466,palette[0]);
     }
 
     fn gauge(api: &Api, points: &[(i16,i16);5], level: u8, color: u16) {
