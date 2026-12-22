@@ -15,6 +15,7 @@ mod device {
     const IDLE_FRAME_MS:u32=850; const IDLE_PAUSE_MS:u32=2500;
     const LOOK_FRAME_MS:u32=900; const LOOK_DELAY_MIN_MS:u32=3000; const LOOK_DELAY_MAX_MS:u32=5000;
     static mut FRAME_BUFFER:[u8;FRAME_BYTES]=[0;FRAME_BYTES];
+    static mut PIXEL_BUFFER:[u16;FRAME_BYTES]=[0;FRAME_BYTES];
     fn reached(now:u32,deadline:u32)->bool { now.wrapping_sub(deadline)<0x8000_0000 }
     fn next_random(state:&mut u32)->u32 {
         let mut x=*state; if x==0{x=0xA341_316C;}
@@ -24,26 +25,25 @@ mod device {
     fn draw_mokki(api:&Api,frame:usize) {
         let i=frame%FRAME_COUNT;
         let start=FRAME_OFFSETS[i]; let end=FRAME_OFFSETS[i+1];
-        let buf=unsafe { &mut *core::ptr::addr_of_mut!(FRAME_BUFFER) };
-        let decoded=decompress_slice_iter_to_slice(buf,core::iter::once(&DATA[start..end]),true,false);
+        let indices=unsafe { &mut *core::ptr::addr_of_mut!(FRAME_BUFFER) };
+        let decoded=decompress_slice_iter_to_slice(indices,core::iter::once(&DATA[start..end]),true,false);
         if decoded.is_err() || decoded.unwrap_or(0)!=FRAME_BYTES { return; }
-        let scale=5i16;
-        let x0=(api.width as i16-(W as i16*scale))/2;
-        let y0=(api.height as i16-(H as i16*scale))/2;
-        for y in 0..H {
-            let mut x=0usize;
-            while x<W {
-                let colour=buf[y*W+x] as usize;
-                let mut run=1usize;
-                while x+run<W && buf[y*W+x+run] as usize==colour && run<255 { run+=1; }
-                if colour!=0 {
-                    api.rect(x0+x as i16*scale,y0+y as i16*scale,(run as i16*scale) as u16,scale as u16,PALETTE[colour]);
-                }
-                x+=run;
-            }
+        let pixels=unsafe { &mut *core::ptr::addr_of_mut!(PIXEL_BUFFER) };
+        for n in 0..FRAME_BYTES {
+            let colour=indices[n] as usize;
+            pixels[n]=if colour==0 { BLACK } else { PALETTE[colour] };
         }
+        let size=(W as i16*5) as u16;
+        let x=((api.width as i16-size as i16)/2);
+        let y=((api.height as i16-size as i16)/2);
+        // One contiguous RGB565 blit instead of thousands of individual rectangle calls.
+        let _=api.pixels(pixels,x,y,size,size);
     }
-    fn draw(api:&Api,frame:usize) { api.rect(0,0,api.width,api.height,BLACK); draw_mokki(api,frame); api.show(); }
+    fn draw(api:&Api,frame:usize) {
+        api.rect(0,0,api.width,api.height,BLACK);
+        draw_mokki(api,frame);
+        api.show();
+    }
     fn main(api:&'static Api)->i32 {
         let mut now=api.now(); let mut rng=now^0x9E37_79B9;
         let mut frame=0usize; let mut look_index=0usize; let mut state=0u8; let mut paused=false;
