@@ -15,8 +15,8 @@ mod device {
     cmf_wp2_app::app_features!(0, cmf_wp2_app::MODEL_WP3);
 
     const BLACK: u16 = 0x0000;
-    const FRAME_WIDTH: usize = 32;
-    const FRAME_HEIGHT: usize = 32;
+    const FRAME_WIDTH: usize = 40;
+    const FRAME_HEIGHT: usize = 40;
     const FRAME_BYTES: usize = FRAME_WIDTH * FRAME_HEIGHT / 2;
     const IDLE_FRAMES: usize = 8;
     const LOOK_FRAMES: usize = 8;
@@ -54,8 +54,8 @@ mod device {
     }
 
     fn draw_mokki(api: &Api, frame: usize) {
-        // 32x32 source pixels, enlarged with nearest-neighbour rectangles.
-        let scale = 12i16;
+        // 40x40 source pixels, enlarged with nearest-neighbour rectangles.
+        let scale = 9i16;
         let draw_width = FRAME_WIDTH as i16 * scale;
         let draw_height = FRAME_HEIGHT as i16 * scale;
         let x0 = (api.width as i16 - draw_width) / 2;
@@ -116,7 +116,7 @@ mod device {
                 if looking {
                     look_index += 1;
                     if look_index >= LOOK_FRAMES {
-                        // Return to the calm breathing loop, then wait a random 3-5 seconds
+                        // Return to calm breathing, then wait a random 3-5 seconds
                         // before the next head-look event.
                         looking = false;
                         look_index = 0;
