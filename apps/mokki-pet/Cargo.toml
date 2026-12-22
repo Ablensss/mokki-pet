@@ -6,8 +6,8 @@ version.workspace = true
 
 [dependencies]
 cmf-wp2-app.workspace = true
+miniz_oxide = { version = "0.8.9", default-features = false }
 
 [[bin]]
 name = "mokki-pet"
 bench = false
-miniz_oxide = { version = "0.8.9", default-features = false }
