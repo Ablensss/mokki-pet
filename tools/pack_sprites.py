@@ -1,26 +1,60 @@
 #!/usr/bin/env python3
-import base64, sys, zlib
 from pathlib import Path
+import sys
+import numpy as np
+from PIL import Image
 
-src, rs_out, bin_out = map(Path, sys.argv[1:4])
-raw = zlib.decompress(base64.b64decode(src.read_text().strip()))
-FRAME_WIDTH = 32
-FRAME_HEIGHT = 32
-FRAME_COUNT = 16
-PALETTE_COUNT = 64
-PALETTE_BYTES = PALETTE_COUNT * 2
-FRAME_BYTES = FRAME_WIDTH * FRAME_HEIGHT
-expected = PALETTE_BYTES + FRAME_BYTES * FRAME_COUNT
-if len(raw) != expected:
-    raise SystemExit(f"expected {expected} packed bytes, got {len(raw)}")
-palette = [int.from_bytes(raw[i:i + 2], "big") for i in range(0, PALETTE_BYTES, 2)]
-frames = raw[PALETTE_BYTES:]
+breath_path, look_path, rs_out, bin_out = map(Path, sys.argv[1:5])
+W = H = 128
+COUNT = 16
+breath = Image.open(breath_path).convert("RGBA")
+look = Image.open(look_path).convert("RGBA")
+if breath.size != (1344, 756) or look.size != (1344, 756):
+    raise SystemExit(f"Unexpected sprite sheet sizes: {breath.size}, {look.size}")
+
+# Artwork-only crop rectangles. Captions and outer guide lines are excluded.
+breath_x = [24, 187, 350, 514, 677, 840, 1004, 1167]
+breath_boxes = [(x + 3, 305, x + 148, 451) for x in breath_x]
+look_boxes = [
+    (28, 46, 327, 330), (358, 46, 657, 330),
+    (688, 46, 987, 330), (1017, 46, 1316, 330),
+    (28, 394, 327, 678), (358, 394, 657, 678),
+    (688, 394, 987, 678), (1017, 394, 1316, 678),
+]
+
+frames = []
+for sheet, boxes in ((breath, breath_boxes), (look, look_boxes)):
+    for box in boxes:
+        crop = sheet.crop(box)
+        # Keep the original pixel-art edges. Fit the full frame without distortion.
+        crop.thumbnail((W, H), Image.Resampling.LANCZOS)
+        canvas = Image.new("RGBA", (W, H), (0, 0, 0, 255))
+        canvas.alpha_composite(crop, ((W - crop.width)//2, (H - crop.height)//2))
+        frames.append(canvas.convert("RGB"))
+
+# Shared 255-colour palette plus reserved black index 0 for transparency/background.
+contact = Image.new("RGB", (W * 4, H * 4), (0, 0, 0))
+for i, frame in enumerate(frames):
+    contact.paste(frame, ((i % 4) * W, (i // 4) * H))
+quant = contact.quantize(colors=255, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
+qpal = quant.getpalette()[:765]
+palette_rgb = [(0, 0, 0)] + [tuple(qpal[i:i+3]) for i in range(0, 765, 3)]
+palette_rgb = palette_rgb[:256]
+palette565 = []
+for r, g, b in palette_rgb:
+    palette565.append(((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3))
+
+indices = bytearray()
+for frame in frames:
+    q = frame.quantize(palette=quant, dither=Image.Dither.NONE)
+    indices.extend((np.asarray(q, dtype=np.uint8) + 1).tobytes())
+
 bin_out.parent.mkdir(parents=True, exist_ok=True)
 rs_out.parent.mkdir(parents=True, exist_ok=True)
-bin_out.write_bytes(frames)
+bin_out.write_bytes(indices)
 rs_out.write_text(
-    "// Generated from supplied PNG sheets: 8 breathing + 8 look frames.\n"
-    f"pub const DATA: [u8; {len(frames)}] = *include_bytes!(\"sprites.bin\");\n"
-    "pub const PALETTE: [u16; 64] = [" + ",".join(hex(x) for x in palette) + "];\n"
+    "// Generated from original PNG sheets. 16 frames, 128x128, RGB565 palette.\n"
+    f"pub const DATA: [u8; {len(indices)}] = *include_bytes!(\"sprites.bin\");\n"
+    "pub const PALETTE: [u16; 256] = [" + ",".join(hex(x) for x in palette565) + "];\n"
 )
-print("packed 16 colour 32x32 frames using a shared 64-colour RGB565 palette")
+print(f"packed {len(frames)} original PNG frames at {W}x{H} with 256 RGB565 entries")
