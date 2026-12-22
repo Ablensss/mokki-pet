@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+"""Pack the 16 extracted Mokki frames and their shared RGB565 palette."""
 import base64
 import sys
 import zlib
@@ -6,18 +7,25 @@ from pathlib import Path
 
 src, rs_out, bin_out = map(Path, sys.argv[1:4])
 raw = zlib.decompress(base64.b64decode(src.read_text().strip()))
-FRAME_BYTES = 64 * 48 // 2
+FRAME_WIDTH = 48
+FRAME_HEIGHT = 48
 FRAME_COUNT = 16
-if len(raw) != FRAME_BYTES * FRAME_COUNT:
-    raise SystemExit(f"expected {FRAME_BYTES * FRAME_COUNT} sprite bytes, got {len(raw)}")
+FRAME_BYTES = FRAME_WIDTH * FRAME_HEIGHT // 2
+PALETTE_BYTES = 16 * 2
+expected = PALETTE_BYTES + FRAME_BYTES * FRAME_COUNT
+if len(raw) != expected:
+    raise SystemExit(f"expected {expected} packed bytes, got {len(raw)}")
 
-palette = [0x0000, 0xF6FE, 0xEF1D, 0xCE3A, 0x9C94, 0x746D, 0x4A6A, 0x0000] + [0x0000] * 8
+palette_bytes = raw[:PALETTE_BYTES]
+palette = [int.from_bytes(palette_bytes[i:i+2], "big") for i in range(0, PALETTE_BYTES, 2)]
+frames = raw[PALETTE_BYTES:]
 bin_out.parent.mkdir(parents=True, exist_ok=True)
 rs_out.parent.mkdir(parents=True, exist_ok=True)
-bin_out.write_bytes(raw)
-rs_out.write_text(
-    "// Generated 16-frame seated Mokki atlas: 8 idle + 8 look-around frames.\n"
-    f"pub const DATA: [u8; {len(raw)}] = *include_bytes!(\"sprites.bin\");\n"
-    "pub const PALETTE: [u16; 16] = [" + ",".join(hex(x) for x in palette) + "];\n"
-)
-print(f"packed {FRAME_COUNT} seated Mokki frames ({len(raw)} bytes)")
+bin_out.write_bytes(frames)
+lines = [
+    "// Generated from the 16 original Mokki frames: 8 breathing + 8 head-look.",
+    f'pub const DATA: [u8; {len(frames)}] = *include_bytes!("sprites.bin");',
+    "pub const PALETTE: [u16; 16] = [" + ",".join(hex(x) for x in palette) + "];",
+]
+rs_out.write_text("\n".join(lines) + "\n")
+print(f"packed {FRAME_COUNT} Mokki frames ({FRAME_WIDTH}x{FRAME_HEIGHT}, {len(frames)} bytes)")
