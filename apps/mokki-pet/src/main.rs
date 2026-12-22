@@ -12,14 +12,13 @@ mod device {
     cmf_wp2_app::app_features!(0, cmf_wp2_app::MODEL_WP3);
 
     const BLACK: u16 = 0;
-    const FRAME_WIDTH: usize = 48;
-    const FRAME_HEIGHT: usize = 48;
+    const FRAME_WIDTH: usize = 32;
+    const FRAME_HEIGHT: usize = 32;
     const FRAME_BYTES: usize = FRAME_WIDTH * FRAME_HEIGHT;
     const IDLE_FRAMES: usize = 8;
     const LOOK_FRAMES: usize = 8;
     const FRAME_COUNT: usize = IDLE_FRAMES + LOOK_FRAMES;
 
-    // Slow, relaxed timing. Head turns happen only after a full breathing cycle.
     const IDLE_FRAME_MS: u32 = 700;
     const IDLE_PAUSE_MS: u32 = 1800;
     const LOOK_FRAME_MS: u32 = 700;
@@ -49,7 +48,7 @@ mod device {
     }
 
     fn draw_mokki(api: &Api, frame: usize) {
-        let scale = 7i16;
+        let scale = 10i16;
         let width = FRAME_WIDTH as i16 * scale;
         let height = FRAME_HEIGHT as i16 * scale;
         let x0 = (api.width as i16 - width) / 2;
@@ -60,10 +59,7 @@ mod device {
             let mut x = 0usize;
             while x < FRAME_WIDTH {
                 let colour = sprite_pixel(frame, y * FRAME_WIDTH + x) as usize;
-                if colour == 0 {
-                    x += 1;
-                    continue;
-                }
+                if colour == 0 { x += 1; continue; }
                 let start = x;
                 x += 1;
                 while x < FRAME_WIDTH && sprite_pixel(frame, y * FRAME_WIDTH + x) as usize == colour {
@@ -91,8 +87,7 @@ mod device {
         let mut rng = now ^ 0x9E37_79B9;
         let mut frame = 0usize;
         let mut look_index = 0usize;
-        // 0 = breathing, 1 = quiet pause, 2 = slow head-look animation.
-        let mut state = 0u8;
+        let mut state = 0u8; // 0 breathing, 1 pause, 2 head-look
         let mut paused = false;
         let mut next_frame = now.wrapping_add(IDLE_FRAME_MS);
         let mut next_look = 0u32;
@@ -102,7 +97,6 @@ mod device {
 
         loop {
             now = api.now();
-
             if !paused && reached(now, next_frame) {
                 match state {
                     0 => {
@@ -110,7 +104,6 @@ mod device {
                             frame += 1;
                             next_frame = now.wrapping_add(IDLE_FRAME_MS);
                         } else {
-                            // Hold the final breathing pose, then wait a random interval.
                             state = 1;
                             frame = IDLE_FRAMES - 1;
                             next_frame = now.wrapping_add(IDLE_PAUSE_MS);
@@ -137,7 +130,6 @@ mod device {
                             frame = IDLE_FRAMES + look_index;
                             next_frame = now.wrapping_add(LOOK_FRAME_MS);
                         } else {
-                            // Return to breathing and start a fresh idle cycle.
                             state = 0;
                             frame = 0;
                             next_frame = now.wrapping_add(IDLE_FRAME_MS);
