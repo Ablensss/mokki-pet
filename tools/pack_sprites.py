@@ -31,7 +31,7 @@ contact=Image.new("RGB",(W*4,H*4),(0,0,0))
 for i,f in enumerate(frames): contact.paste(f,((i%4)*W,(i//4)*H))
 quant=contact.quantize(colors=63,method=Image.Quantize.MEDIANCUT,dither=Image.Dither.NONE)
 qpal=quant.getpalette()[:765]
-palette=[(0,0,0)]+[tuple(qpal[i:i+3]) for i in range(0,765,3)]
+palette=[(0,0,0)]+[tuple(qpal[i:i+3]) for i in range(0,len(qpal),3)]
 palette565=[((r>>3)<<11)|((g>>2)<<5)|(b>>3) for r,g,b in palette]
 palette565 += [0] * (256-len(palette565))
 offsets=[0]; blob=bytearray()
