@@ -26,7 +26,7 @@ mod device {
     const FRAME_WIDTH: usize = 64;
     const FRAME_HEIGHT: usize = 48;
     const FRAME_BYTES: usize = FRAME_WIDTH * FRAME_HEIGHT / 2;
-    const FRAME_COUNT: usize = 48;
+    const FRAME_COUNT: usize = 16;
 
     #[derive(Clone, Copy)]
     struct Needs { food: u8, joy: u8, sleep: u8, love: u8 }
@@ -221,9 +221,11 @@ mod device {
         let mut paused=false;
         let mut last_decay=api.now();
         let mut next_frame=api.now().wrapping_add(220);
-        let mut idle_frame=0usize;
+        let mut animation_frame=0usize;
+        let mut looking=false;
+        let mut next_look=api.now().wrapping_add(5_000);
         api.touch_moves(true);
-        draw(api,0,needs,day_phase(api),0);
+        draw(api,animation_frame,needs,day_phase(api),0);
         loop {
             let now=api.now();
             if now.wrapping_sub(last_decay) >= 900_000 {
@@ -234,20 +236,33 @@ mod device {
                     2=>needs.sleep=needs.sleep.saturating_sub(1),
                     _=>needs.love=needs.love.saturating_sub(1),
                 }
-                draw(api,idle_frame,needs,day_phase(api),0);
+                draw(api,animation_frame,needs,day_phase(api),0);
             }
             // Non-blocking seated idle animation. Keep polling touch events separately.
             if now.wrapping_sub(next_frame) < 0x8000_0000 {
-                idle_frame=(idle_frame+1)%8;
+                if looking {
+                    if animation_frame < 15 {
+                        animation_frame += 1;
+                    } else {
+                        looking = false;
+                        animation_frame = 0;
+                        next_look = now.wrapping_add(5_000);
+                    }
+                } else if now.wrapping_sub(next_look) < 0x8000_0000 {
+                    looking = true;
+                    animation_frame = 8;
+                } else {
+                    animation_frame = (animation_frame + 1) % 8;
+                }
                 next_frame=now.wrapping_add(240);
-                draw(api,idle_frame,needs,day_phase(api),0);
+                draw(api,animation_frame,needs,day_phase(api),0);
             }
             match api.event(100) {
                 None => {},
                 Some(e) => match e.kind {
                     BUTTON=>return 0,
                     PAUSE=>{touch=None;paused=true;}
-                    RESUME=>{touch=None;paused=false;draw(api,idle_frame,needs,day_phase(api),0);}
+                    RESUME=>{touch=None;paused=false;draw(api,animation_frame,needs,day_phase(api),0);}
                     _ if paused=>{},
                     TOUCH_DOWN=>touch=Some((e.x,e.y)),
                     TOUCH_MOVE=>{},
@@ -273,7 +288,7 @@ mod device {
                                 }
                             }
                         }
-                        draw(api,idle_frame,needs,day_phase(api),0);
+                        draw(api,animation_frame,needs,day_phase(api),0);
                     }
                     _=>{}
                 }
