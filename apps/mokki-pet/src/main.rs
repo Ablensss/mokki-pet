@@ -6,7 +6,7 @@ mod device {
  use crate::sprites::{DATA,PALETTE};
  use cmf_wp2_app::{Api,BUTTON,PAUSE,RESUME};
  cmf_wp2_app::entry!(main); cmf_wp2_app::app_icon!(); cmf_wp2_app::app_features!(0,cmf_wp2_app::MODEL_WP3);
- const BLACK:u16=0; const FRAME_WIDTH:usize=32; const FRAME_HEIGHT:usize=32; const FRAME_BYTES:usize=FRAME_WIDTH*FRAME_HEIGHT/2;
+ const BLACK:u16=0; const FRAME_WIDTH:usize=24; const FRAME_HEIGHT:usize=24; const FRAME_BYTES:usize=FRAME_WIDTH*FRAME_HEIGHT/2;
  const IDLE_FRAMES:usize=8; const LOOK_FRAMES:usize=8; const FRAME_COUNT:usize=16;
  const IDLE_FRAME_MS:u32=900; const IDLE_PAUSE_MS:u32=2500; const LOOK_FRAME_MS:u32=950;
  const LOOK_DELAY_MIN_MS:u32=3000; const LOOK_DELAY_MAX_MS:u32=5000;
@@ -14,7 +14,7 @@ mod device {
  fn next_random(state:&mut u32)->u32{let mut x=*state;if x==0{x=0xA341_316C;}x^=x<<13;x^=x>>17;x^=x<<5;*state=x;x}
  fn random_between(state:&mut u32,min:u32,max:u32)->u32{min+(next_random(state)%(max-min+1))}
  fn sprite_pixel(frame:usize,pixel:usize)->u8{let byte=DATA[frame*FRAME_BYTES+pixel/2];if pixel&1==0{byte>>4}else{byte&15}}
- fn draw_mokki(api:&Api,frame:usize){let scale=11i16;let w=FRAME_WIDTH as i16*scale;let h=FRAME_HEIGHT as i16*scale;let x0=(api.width as i16-w)/2;let y0=(api.height as i16-h)/2;let frame=frame%FRAME_COUNT;
+ fn draw_mokki(api:&Api,frame:usize){let scale=14i16;let w=FRAME_WIDTH as i16*scale;let h=FRAME_HEIGHT as i16*scale;let x0=(api.width as i16-w)/2;let y0=(api.height as i16-h)/2;let frame=frame%FRAME_COUNT;
   for y in 0..FRAME_HEIGHT{let mut x=0usize;while x<FRAME_WIDTH{let ci=sprite_pixel(frame,y*FRAME_WIDTH+x);if ci==0{x+=1;continue;}let start=x;x+=1;while x<FRAME_WIDTH&&sprite_pixel(frame,y*FRAME_WIDTH+x)==ci{x+=1;}api.rect(x0+start as i16*scale,y0+y as i16*scale,(x-start) as u16*scale as u16,scale as u16,PALETTE[ci as usize]);}}
  }
  fn draw(api:&Api,frame:usize){api.rect(0,0,api.width,api.height,BLACK);draw_mokki(api,frame);api.show();}
