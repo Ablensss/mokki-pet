@@ -7,8 +7,8 @@ from pathlib import Path
 
 src, rs_out, bin_out = map(Path, sys.argv[1:4])
 raw = zlib.decompress(base64.b64decode(src.read_text().strip()))
-FRAME_WIDTH = 32
-FRAME_HEIGHT = 32
+FRAME_WIDTH = 40
+FRAME_HEIGHT = 40
 FRAME_COUNT = 16
 FRAME_BYTES = FRAME_WIDTH * FRAME_HEIGHT // 2
 PALETTE_BYTES = 16 * 2
