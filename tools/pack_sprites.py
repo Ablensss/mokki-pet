@@ -3,7 +3,7 @@ import base64,sys,zlib
 from pathlib import Path
 src,rs_out,bin_out=map(Path,sys.argv[1:4])
 raw=zlib.decompress(base64.b64decode(src.read_text().strip()))
-FRAME_WIDTH=32; FRAME_HEIGHT=32; FRAME_COUNT=16; FRAME_BYTES=FRAME_WIDTH*FRAME_HEIGHT//2; PALETTE_BYTES=32
+FRAME_WIDTH=24; FRAME_HEIGHT=24; FRAME_COUNT=16; FRAME_BYTES=FRAME_WIDTH*FRAME_HEIGHT//2; PALETTE_BYTES=32
 expected=PALETTE_BYTES+FRAME_BYTES*FRAME_COUNT
 if len(raw)!=expected: raise SystemExit(f"expected {expected} packed bytes, got {len(raw)}")
 palette_bytes=raw[:PALETTE_BYTES]
@@ -12,4 +12,4 @@ frames=raw[PALETTE_BYTES:]
 bin_out.parent.mkdir(parents=True,exist_ok=True); rs_out.parent.mkdir(parents=True,exist_ok=True)
 bin_out.write_bytes(frames)
 rs_out.write_text("// Generated from supplied PNG sheets: 8 breathing frames + 8 look frames.\n"+f'pub const DATA: [u8; {len(frames)}] = *include_bytes!("sprites.bin");\n'+"pub const PALETTE: [u16; 16] = ["+",".join(hex(x) for x in palette)+"];\n")
-print(f"packed {FRAME_COUNT} 32x32 full-colour frames")
+print(f"packed {FRAME_COUNT} 24x24 full-colour frames")
