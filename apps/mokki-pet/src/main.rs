@@ -15,17 +15,37 @@ mod device {
     cmf_wp2_app::app_features!(0, cmf_wp2_app::MODEL_WP3);
 
     const BLACK: u16 = 0x0000;
-    const FRAME_WIDTH: usize = 48;
-    const FRAME_HEIGHT: usize = 48;
+    const FRAME_WIDTH: usize = 32;
+    const FRAME_HEIGHT: usize = 32;
     const FRAME_BYTES: usize = FRAME_WIDTH * FRAME_HEIGHT / 2;
     const IDLE_FRAMES: usize = 8;
     const LOOK_FRAMES: usize = 8;
     const FRAME_COUNT: usize = IDLE_FRAMES + LOOK_FRAMES;
-    const FRAME_INTERVAL_MS: u32 = 220;
-    const LOOK_INTERVAL_MS: u32 = 6_000;
+
+    // Slow, relaxed timing. A full breathing cycle is followed by a short still pause.
+    const IDLE_FRAME_MS: u32 = 850;
+    const IDLE_PAUSE_MS: u32 = 1_800;
+    const LOOK_FRAME_MS: u32 = 700;
+    const LOOK_DELAY_MIN_MS: u32 = 3_000;
+    const LOOK_DELAY_MAX_MS: u32 = 5_000;
 
     fn reached(now: u32, deadline: u32) -> bool {
         now.wrapping_sub(deadline) < 0x8000_0000
+    }
+
+    fn next_random(state: &mut u32) -> u32 {
+        // Small xorshift PRNG, suitable for non-cryptographic idle animation timing.
+        let mut x = *state;
+        if x == 0 { x = 0xA341_316C; }
+        x ^= x << 13;
+        x ^= x >> 17;
+        x ^= x << 5;
+        *state = x;
+        x
+    }
+
+    fn random_between(state: &mut u32, min: u32, max: u32) -> u32 {
+        min + (next_random(state) % (max - min + 1))
     }
 
     fn sprite_pixel(frame: usize, pixel: usize) -> u8 {
@@ -34,8 +54,8 @@ mod device {
     }
 
     fn draw_mokki(api: &Api, frame: usize) {
-        // 48x48 pixel-art canvas at 8x scale, centered on the round display.
-        let scale = 8i16;
+        // 32x32 source pixels, enlarged with nearest-neighbour rectangles.
+        let scale = 12i16;
         let draw_width = FRAME_WIDTH as i16 * scale;
         let draw_height = FRAME_HEIGHT as i16 * scale;
         let x0 = (api.width as i16 - draw_width) / 2;
@@ -67,43 +87,67 @@ mod device {
     }
 
     fn draw(api: &Api, frame: usize) {
-        // Deliberately no menus, buttons, gauges, labels, or old background artwork.
         api.rect(0, 0, api.width, api.height, BLACK);
         draw_mokki(api, frame);
         api.show();
     }
 
     fn main(api: &'static Api) -> i32 {
+        let mut now = api.now();
+        let mut rng = now ^ 0x9E37_79B9;
         let mut frame = 0usize;
+        let mut idle_frame = 0usize;
         let mut look_index = 0usize;
         let mut looking = false;
         let mut paused = false;
-        let mut now = api.now();
-        let mut next_frame = now.wrapping_add(FRAME_INTERVAL_MS);
-        let mut next_look = now.wrapping_add(LOOK_INTERVAL_MS);
+        let mut idle_pause_until = 0u32;
+        let mut next_frame = now.wrapping_add(IDLE_FRAME_MS);
+        let mut next_look = now.wrapping_add(random_between(
+            &mut rng, LOOK_DELAY_MIN_MS, LOOK_DELAY_MAX_MS
+        ));
+
         api.touch_moves(false);
         draw(api, frame);
 
         loop {
             now = api.now();
+
             if !paused && reached(now, next_frame) {
                 if looking {
                     look_index += 1;
                     if look_index >= LOOK_FRAMES {
+                        // Return to the calm breathing loop, then wait a random 3-5 seconds
+                        // before the next head-look event.
                         looking = false;
+                        look_index = 0;
+                        idle_frame = 0;
                         frame = 0;
-                        next_look = now.wrapping_add(LOOK_INTERVAL_MS);
+                        idle_pause_until = now.wrapping_add(IDLE_PAUSE_MS);
+                        next_look = idle_pause_until.wrapping_add(random_between(
+                            &mut rng, LOOK_DELAY_MIN_MS, LOOK_DELAY_MAX_MS
+                        ));
+                        next_frame = idle_pause_until;
                     } else {
                         frame = IDLE_FRAMES + look_index;
+                        next_frame = now.wrapping_add(LOOK_FRAME_MS);
                     }
                 } else if reached(now, next_look) {
                     looking = true;
                     look_index = 0;
                     frame = IDLE_FRAMES;
+                    next_frame = now.wrapping_add(LOOK_FRAME_MS);
+                } else if idle_pause_until != 0 && !reached(now, idle_pause_until) {
+                    next_frame = idle_pause_until;
                 } else {
-                    frame = (frame + 1) % IDLE_FRAMES;
+                    idle_pause_until = 0;
+                    idle_frame = (idle_frame + 1) % IDLE_FRAMES;
+                    frame = idle_frame;
+                    next_frame = now.wrapping_add(IDLE_FRAME_MS);
+                    if idle_frame == IDLE_FRAMES - 1 {
+                        idle_pause_until = now.wrapping_add(IDLE_PAUSE_MS);
+                        next_frame = idle_pause_until;
+                    }
                 }
-                next_frame = now.wrapping_add(FRAME_INTERVAL_MS);
                 draw(api, frame);
             }
 
@@ -114,7 +158,7 @@ mod device {
                     PAUSE => paused = true,
                     RESUME => {
                         paused = false;
-                        next_frame = api.now().wrapping_add(FRAME_INTERVAL_MS);
+                        next_frame = api.now().wrapping_add(IDLE_FRAME_MS);
                         draw(api, frame);
                     }
                     _ => {}
