@@ -15,17 +15,20 @@ mod device {
     cmf_wp2_app::app_features!(0, cmf_wp2_app::MODEL_WP3);
 
     const BLACK: u16 = 0x0000;
-    const FRAME_WIDTH: usize = 40;
-    const FRAME_HEIGHT: usize = 40;
+    const FRAME_WIDTH: usize = 64;
+    const FRAME_HEIGHT: usize = 64;
     const FRAME_BYTES: usize = FRAME_WIDTH * FRAME_HEIGHT / 2;
+    // The packed asset stores the 8 breathing frames first, then 8 look frames.
     const IDLE_FRAMES: usize = 8;
     const LOOK_FRAMES: usize = 8;
     const FRAME_COUNT: usize = IDLE_FRAMES + LOOK_FRAMES;
 
-    // Slow, relaxed timing. A full breathing cycle is followed by a short still pause.
-    const IDLE_FRAME_MS: u32 = 850;
-    const IDLE_PAUSE_MS: u32 = 1_800;
-    const LOOK_FRAME_MS: u32 = 700;
+    // Calm idle: slow breathing frames, followed by a quiet still pause.
+    const IDLE_FRAME_MS: u32 = 900;
+    const IDLE_PAUSE_MS: u32 = 2_500;
+    // Head movement is deliberately slower than the breathing animation.
+    const LOOK_FRAME_MS: u32 = 950;
+    // Random wait after each breathing cycle before the next look event.
     const LOOK_DELAY_MIN_MS: u32 = 3_000;
     const LOOK_DELAY_MAX_MS: u32 = 5_000;
 
@@ -34,7 +37,6 @@ mod device {
     }
 
     fn next_random(state: &mut u32) -> u32 {
-        // Small xorshift PRNG, suitable for non-cryptographic idle animation timing.
         let mut x = *state;
         if x == 0 { x = 0xA341_316C; }
         x ^= x << 13;
@@ -54,8 +56,8 @@ mod device {
     }
 
     fn draw_mokki(api: &Api, frame: usize) {
-        // 40x40 source pixels, enlarged with nearest-neighbour rectangles.
-        let scale = 9i16;
+        // Nearest-neighbour enlargement keeps the supplied pixel-art crisp.
+        let scale = 6i16;
         let draw_width = FRAME_WIDTH as i16 * scale;
         let draw_height = FRAME_HEIGHT as i16 * scale;
         let x0 = (api.width as i16 - draw_width) / 2;
@@ -116,17 +118,17 @@ mod device {
                 if looking {
                     look_index += 1;
                     if look_index >= LOOK_FRAMES {
-                        // Return to calm breathing, then wait a random 3-5 seconds
-                        // before the next head-look event.
+                        // Finish the look, settle back into breathing, then wait
+                        // for the next random idle event.
                         looking = false;
                         look_index = 0;
                         idle_frame = 0;
                         frame = 0;
-                        idle_pause_until = now.wrapping_add(IDLE_PAUSE_MS);
-                        next_look = idle_pause_until.wrapping_add(random_between(
+                        idle_pause_until = 0;
+                        next_look = now.wrapping_add(random_between(
                             &mut rng, LOOK_DELAY_MIN_MS, LOOK_DELAY_MAX_MS
                         ));
-                        next_frame = idle_pause_until;
+                        next_frame = now.wrapping_add(IDLE_FRAME_MS);
                     } else {
                         frame = IDLE_FRAMES + look_index;
                         next_frame = now.wrapping_add(LOOK_FRAME_MS);
