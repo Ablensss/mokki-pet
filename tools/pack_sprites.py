@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Pack 16 full-colour Mokki frames extracted from the supplied PNG sheets."""
+"""Unpack the 16-frame, full-colour-look palette sprite asset."""
 import base64
 import sys
 import zlib
@@ -7,8 +7,8 @@ from pathlib import Path
 
 src, rs_out, bin_out = map(Path, sys.argv[1:4])
 raw = zlib.decompress(base64.b64decode(src.read_text().strip()))
-FRAME_WIDTH = 40
-FRAME_HEIGHT = 40
+FRAME_WIDTH = 64
+FRAME_HEIGHT = 64
 FRAME_COUNT = 16
 FRAME_BYTES = FRAME_WIDTH * FRAME_HEIGHT // 2
 PALETTE_BYTES = 16 * 2
@@ -23,7 +23,7 @@ bin_out.parent.mkdir(parents=True, exist_ok=True)
 rs_out.parent.mkdir(parents=True, exist_ok=True)
 bin_out.write_bytes(frames)
 lines = [
-    "// Generated from supplied PNGs: 8 breathing frames + 8 head-look frames.",
+    "// Generated from the supplied PNG sheets: 8 breathing frames + 8 head-look frames.",
     f'pub const DATA: [u8; {len(frames)}] = *include_bytes!("sprites.bin");',
     "pub const PALETTE: [u16; 16] = [" + ",".join(hex(x) for x in palette) + "];",
 ]
