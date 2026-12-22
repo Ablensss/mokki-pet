@@ -70,10 +70,10 @@ for f in encoded_frames:
 bin_out.parent.mkdir(parents=True,exist_ok=True)
 rs_out.parent.mkdir(parents=True,exist_ok=True)
 bin_out.write_bytes(blob)
-rs_out.write_text(
-    '// Correctly ordered PNG sheets: 8 breathing + 8 look frames, 128x128 RGB565.\\n'
-    f'pub const DATA: [u8; {len(blob)}] = *include_bytes!("sprites.bin");\\n'
-    'pub const FRAME_OFFSETS: [usize; 17] = [' + ','.join(str(x) for x in offsets) + '];\\n'
-    'pub const PALETTE: [u16; 256] = [' + ','.join(hex(x) for x in palette565) + '];\\n'
-)
+rs_out.write_text(chr(10).join([
+    '// Correctly ordered PNG sheets: 8 breathing + 8 look frames, 128x128 RGB565.',
+    f'pub const DATA: [u8; {len(blob)}] = *include_bytes!("sprites.bin");',
+    'pub const FRAME_OFFSETS: [usize; 17] = [' + ','.join(str(x) for x in offsets) + '];',
+    'pub const PALETTE: [u16; 256] = [' + ','.join(hex(x) for x in palette565) + '];',
+]) + chr(10))
 print(f"OK: 8 breathing + 8 look frames, {W}x{H}, {len(blob)} RLE bytes")
