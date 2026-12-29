@@ -2,7 +2,7 @@ name: Build Mokki Pet
 
 on:
   push:
-    branches: [main]
+    branches: [main, feature/statham-42-v2]
   workflow_dispatch:
 
 permissions:
@@ -60,4 +60,18 @@ jobs:
         with:
           name: mokki-pet-wp2app
           path: toolchain/target/mokki-pet.wp2app
+          if-no-files-found: error
+
+      - name: Add Statham 42 to the app workspace
+        run: cp -R mokki-source/apps/statham-42 toolchain/apps/statham-42
+
+      - name: Build Statham 42
+        working-directory: toolchain
+        run: make build APP=statham-42
+
+      - name: Upload Statham 42 app
+        uses: actions/upload-artifact@v4
+        with:
+          name: statham-42-wp2app
+          path: toolchain/target/statham-42.wp2app
           if-no-files-found: error

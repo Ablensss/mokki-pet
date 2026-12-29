@@ -1,0 +1,12 @@
+[package]
+name = "statham-42"
+edition.workspace = true
+license.workspace = true
+version.workspace = true
+
+[dependencies]
+cmf-wp2-app.workspace = true
+
+[[bin]]
+name = "statham-42"
+bench = false

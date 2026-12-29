@@ -1,0 +1,5 @@
+name = "Statham 42"
+summary = "Random Statham-style meme quotes with action effects"
+version = "0.1.0"
+author = "Ablensss"
+custom_ui = "drawing"
